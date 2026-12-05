@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth'
 import { Button, Card, Badge } from '@/components/forms'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { PollFormModal } from '@/components/PollFormModal'
+import { PollReminderModal } from '@/components/PollReminderModal'
 import { mille, formatDate, formatDateTime } from '@/lib/format'
 import type { Poll, Vote } from '@/types'
 import { POLL_WEIGHT_LABELS } from '@/types'
@@ -36,6 +37,7 @@ export default function PollView() {
   const [voteToDelete, setVoteToDelete] = useState<Vote | null>(null)
   const [expandedVote, setExpandedVote] = useState<string | null>(null)
   const [showNotVoted, setShowNotVoted] = useState(false)
+  const [reminderOpen, setReminderOpen] = useState(false)
 
   const voterId = user?.email ?? user?.phoneNumber ?? ''
   const myApartments = useMemo(
@@ -363,12 +365,19 @@ export default function PollView() {
           </div>
           {tally.notVoted.length > 0 && (
             <div className="mt-2">
-              <button
-                onClick={() => setShowNotVoted((v) => !v)}
-                className="text-xs text-blue-600 hover:underline"
-              >
-                {showNotVoted ? 'Απόκρυψη' : 'Εμφάνιση'} όσων δεν έχουν ψηφίσει ({tally.notVoted.length})
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  onClick={() => setShowNotVoted((v) => !v)}
+                  className="text-xs text-blue-600 hover:underline"
+                >
+                  {showNotVoted ? 'Απόκρυψη' : 'Εμφάνιση'} όσων δεν έχουν ψηφίσει ({tally.notVoted.length})
+                </button>
+                {poll.status === 'open' && building && (
+                  <Button variant="secondary" onClick={() => setReminderOpen(true)} className="!py-1 !text-xs">
+                    <Send size={14} /> Υπενθύμιση (email/SMS)
+                  </Button>
+                )}
+              </div>
               {showNotVoted && (
                 <ul className="mt-1 flex flex-wrap gap-1.5">
                   {[...tally.notVoted]
@@ -451,6 +460,16 @@ export default function PollView() {
           apartments={apartments}
           poll={poll}
           onSaved={load}
+        />
+      )}
+
+      {building && tally && (
+        <PollReminderModal
+          open={reminderOpen}
+          onClose={() => setReminderOpen(false)}
+          poll={poll}
+          building={building}
+          notVotedApartmentIds={tally.notVoted.map((a) => a.id)}
         />
       )}
 

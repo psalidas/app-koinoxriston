@@ -341,6 +341,19 @@ export function BankImportModal({
   ).length
   const totalToImport = payCount + fundRows.length + expenseRows.length + linkRows.length
 
+  // Χρεώσεις λογαριασμού που ΔΕΝ έχουν καταχωρηθεί ως δαπάνη και δεν συνδέονται
+  // με υπάρχουσα — προτείνονται για καταχώρηση ώστε να μην ξεχαστούν.
+  const isProposedExpense = (r: Row) =>
+    r.amount < 0 && !r.alreadyImported && !r.linkExpenseId && r.feeMode === 'expense'
+  const proposedExpenses = rr.filter(isProposedExpense)
+  const proposedPending = proposedExpenses.filter((r) => !r.include).length
+
+  function selectAllProposed() {
+    setRows((prev) =>
+      prev ? prev.map((r) => (isProposedExpense(r) && r.category.trim() ? { ...r, include: true } : r)) : prev,
+    )
+  }
+
   async function doImport() {
     if (!building || totalToImport === 0) return
     setImporting(true)
@@ -456,6 +469,19 @@ export function BankImportModal({
               <span className="text-gray-600">{rows.length} κινήσεις — για εισαγωγή: <b>{totalToImport}</b></span>
               <button onClick={() => setRows(null)} className="text-xs text-blue-600 hover:underline">Νέο αρχείο</button>
             </div>
+            {proposedExpenses.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-amber-50 p-2 text-xs text-amber-800">
+                <span>⚠ {proposedExpenses.length} χρεώσεις του λογαριασμού δεν έχουν καταχωρηθεί ως δαπάνη.</span>
+                {proposedPending > 0 && (
+                  <button
+                    onClick={selectAllProposed}
+                    className="shrink-0 rounded border border-amber-300 bg-white px-2 py-1 font-medium text-amber-800 hover:bg-amber-100"
+                  >
+                    Πρόσθεση όλων ως δαπάνες ({proposedPending})
+                  </button>
+                )}
+              </div>
+            )}
             <div className="max-h-[24rem] overflow-y-auto rounded-md border border-gray-200">
               <table className="w-full text-xs">
                 <thead className="sticky top-0 bg-gray-50 text-left text-gray-500">
@@ -491,6 +517,7 @@ export function BankImportModal({
                         <td className="px-2 py-1 align-top">
                           <div className="max-w-[15rem] truncate" title={r.description}>{r.description}</div>
                           {r.alreadyImported && <Badge color="gray">ήδη καταχωρημένο</Badge>}
+                          {!credit && isProposedExpense(r) && <Badge color="amber">νέα δαπάνη;</Badge>}
                           {credit && fee > 0 && (
                             <div className="text-[11px] text-amber-700">καθαρό: <b>{money(net)}</b> (−προμήθεια {money(fee)})</div>
                           )}

@@ -58,11 +58,13 @@ jobs:
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
           SMSTO_API_KEY: ${{ secrets.SMSTO_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MCP_SECRET: ${{ secrets.MCP_SECRET }}
         run: |
           {
             printf 'BREVO_API_KEY=%s\n' "$BREVO_API_KEY"
             printf 'SMSTO_API_KEY=%s\n' "$SMSTO_API_KEY"
             printf 'ANTHROPIC_API_KEY=%s\n' "$ANTHROPIC_API_KEY"
+            printf 'MCP_SECRET=%s\n' "$MCP_SECRET"
           } > functions/.env
 
       - name: Install functions dependencies

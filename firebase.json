@@ -2,7 +2,13 @@
   "hosting": {
     "public": "dist",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
-    "rewrites": [{ "source": "**", "destination": "/index.html" }],
+    "rewrites": [
+      { "source": "/mcp", "function": { "functionId": "mcp", "region": "europe-west1" } },
+      { "source": "/.well-known/oauth-authorization-server", "function": { "functionId": "mcp", "region": "europe-west1" } },
+      { "source": "/.well-known/oauth-protected-resource", "function": { "functionId": "mcp", "region": "europe-west1" } },
+      { "source": "/oauth/**", "function": { "functionId": "mcp", "region": "europe-west1" } },
+      { "source": "**", "destination": "/index.html" }
+    ],
     "headers": [
       {
         "source": "/assets/**",

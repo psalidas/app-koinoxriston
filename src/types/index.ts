@@ -292,6 +292,8 @@ export interface Statement {
   kind?: 'period' | 'special' // 'special' = έκτακτη κατανομή
   periodFrom?: string // 'YYYY-MM' (για εύρος περιόδου)
   periodTo?: string // 'YYYY-MM'
+  periodFromDate?: string // 'YYYY-MM-DD' (όταν η περίοδος ορίζεται με ημερομηνίες)
+  periodToDate?: string // 'YYYY-MM-DD'
   status: 'draft' | 'issued'
   issuedAt?: Timestamp
   issuedBy?: string

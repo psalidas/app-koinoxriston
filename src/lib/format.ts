@@ -113,6 +113,23 @@ export function currentPeriod(): string {
   return `${y}-${m}`
 }
 
+/** Current date 'YYYY-MM-DD' in Athens time. */
+export function currentDateISO(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone: TZ,
+  }).format(new Date())
+}
+
+/** '2026-12-01' -> '1/12/2026' (χωρίς μηδενικά εμπρός). */
+export function formatDayShort(iso: string): string {
+  const [y, m, d] = iso.split('-')
+  if (!y || !m || !d) return iso
+  return `${Number(d)}/${Number(m)}/${y}`
+}
+
 /**
  * Μετατροπή ελληνικών σε λατινικά + πεζά, για σύγκριση ανεξάρτητα από script
  * (π.χ. αντιστοίχιση ονομάτων extré «ATHANASOPOULOS» με «ΑΘΑΝΑΣΟΠΟΥΛΟΣ»).

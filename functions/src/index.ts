@@ -35,6 +35,10 @@ export { ocrPayment } from './expenses/ocrPayment'
 export { ocrBankStatement } from './expenses/ocrBankStatement'
 export { submitVote } from './polls/submitVote'
 
+// Remote MCP server (custom connector claude.ai) — διαχείριση κοινοχρήστων με
+// ανάγνωση/εγγραφή. OAuth με κοινό μυστικό (env MCP_SECRET). Δες docs/MCP.md.
+export { mcp } from './mcp/server'
+
 import { loadInviteConfig } from './invites/send'
 
 interface UserDoc {

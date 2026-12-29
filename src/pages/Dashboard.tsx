@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Building2, Wallet, PiggyBank, AlertCircle, Database } from 'lucide-react'
+import { Building2, Wallet, PiggyBank, AlertCircle, Database, Upload } from 'lucide-react'
 import { useAppData } from '@/lib/appData'
 import { useAuth } from '@/lib/auth'
 import { Card, PageHeader, Button } from '@/components/forms'
-import { money, formatPeriod, currentPeriod } from '@/lib/format'
+import { money, formatPeriod, formatDate, currentPeriod } from '@/lib/format'
 import { listStatements } from '@/lib/repos/statements'
 import { listPayments } from '@/lib/repos/payments'
 import { listFundEntries, cashBalance } from '@/lib/repos/fund'
@@ -22,6 +22,7 @@ export default function Dashboard() {
   const [fund, setFund] = useState(0)
   const [periodExpenses, setPeriodExpenses] = useState(0)
   const [expiring, setExpiring] = useState<Contract[]>([])
+  const [extreLast, setExtreLast] = useState<string | null>(null)
   const [seeding, setSeeding] = useState(false)
 
   useEffect(() => {
@@ -44,6 +45,13 @@ export default function Dashboard() {
           return d !== null && d <= (c.reminderDays ?? 30)
         }),
       )
+      // Τελευταία εισαγωγή extré: κινήσεις με importKey ή σημείωση «Extré:».
+      const isoOf = (ts?: { toDate?: () => Date }) => ts?.toDate?.().toISOString().slice(0, 10) ?? ''
+      const extreDates: string[] = []
+      for (const p of payments) if (p.importKey || p.note?.startsWith('Extré:')) extreDates.push(isoOf(p.date))
+      for (const e of expenses) if (e.importKey || e.note?.startsWith('Extré:')) extreDates.push(e.date ?? `${e.period}-01`)
+      for (const f of fundEntries) if (f.importKey || f.note?.startsWith('Extré:')) extreDates.push(isoOf(f.date))
+      setExtreLast(extreDates.filter(Boolean).sort().at(-1) ?? null)
     })()
   }, [building])
 
@@ -96,12 +104,37 @@ export default function Dashboard() {
     )
   }
 
+  const extreDue = isManager && (!extreLast || extreLast.slice(0, 7) < currentPeriod())
+
   return (
     <div>
       <PageHeader
         title="Πίνακας ελέγχου"
         subtitle={building ? `${building.name} · ${building.area}` : undefined}
       />
+
+      {extreDue && (
+        <Card className="mb-4 border-blue-200 bg-blue-50">
+          <div className="flex flex-wrap items-center gap-3">
+            <Upload className="shrink-0 text-blue-600" size={18} />
+            <div className="min-w-0 flex-1 text-sm">
+              <div className="font-medium text-blue-800">Υπενθύμιση: εισαγωγή extré λογαριασμού</div>
+              <div className="text-blue-700">
+                {extreLast
+                  ? `Τελευταία εισαγωγή: ${formatDate(new Date(extreLast))}. Ανέβασε το νέο extré για έλεγχο εισπράξεων & εξόδων.`
+                  : 'Δεν έχει γίνει εισαγωγή extré. Ανέβασε το αντίγραφο κινήσεων του λογαριασμού για έλεγχο εισπράξεων & εξόδων.'}
+              </div>
+            </div>
+            <Link
+              to="/payments"
+              className="shrink-0 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+            >
+              Εισαγωγή extré
+            </Link>
+          </div>
+        </Card>
+      )}
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon={<Building2 />} label="Διαμερίσματα" value={String(apartments.length)} />
         <StatCard icon={<Wallet />} label="Συνολικές οφειλές" value={money(owed)} tone="red" />

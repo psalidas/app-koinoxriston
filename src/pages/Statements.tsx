@@ -6,7 +6,7 @@ import { useAuth } from '@/lib/auth'
 import { Button, Card, PageHeader, Field, TextField, Badge } from '@/components/forms'
 import { Modal } from '@/components/Modal'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { money, currentPeriod, formatPeriod, formatDate } from '@/lib/format'
+import { money, currentPeriod, currentDateISO, formatPeriod, formatDayShort, formatDate } from '@/lib/format'
 import type { Statement } from '@/types'
 import { listStatements, createStatement, deleteStatement } from '@/lib/repos/statements'
 import { listExpenses } from '@/lib/repos/expenses'
@@ -21,8 +21,11 @@ export default function Statements() {
   const navigate = useNavigate()
   const [statements, setStatements] = useState<Statement[]>([])
   const [modalOpen, setModalOpen] = useState(false)
+  const [mode, setMode] = useState<'month' | 'day'>('month')
   const [fromP, setFromP] = useState(currentPeriod())
   const [toP, setToP] = useState(currentPeriod())
+  const [fromD, setFromD] = useState(`${currentPeriod()}-01`)
+  const [toD, setToD] = useState(currentDateISO())
   const [periodLabel, setPeriodLabel] = useState('')
   const [busy, setBusy] = useState(false)
   const [toDelete, setToDelete] = useState<Statement | null>(null)
@@ -38,8 +41,11 @@ export default function Statements() {
   }, [building])
 
   function openNew() {
+    setMode('month')
     setFromP(currentPeriod())
     setToP(currentPeriod())
+    setFromD(`${currentPeriod()}-01`)
+    setToD(currentDateISO())
     setPeriodLabel('')
     setModalOpen(true)
   }
@@ -54,16 +60,36 @@ export default function Statements() {
         listPayments(building.id),
       ])
 
-      const from = fromP <= toP ? fromP : toP
-      const to = fromP <= toP ? toP : fromP
-      // Όλες οι δαπάνες της περιόδου — οι «Έκτακτες» εμφανίζονται στη στήλη
-      // «Ειδικές δαπάνες» της ίδιας κατάστασης.
-      const selected = expenses.filter((e) => e.period >= from && e.period <= to)
-      const anchor = to
+      // Εύρος περιόδου: είτε με μήνες (YYYY-MM) είτε με ημερομηνίες (YYYY-MM-DD).
+      const dayMode = mode === 'day'
+      const from = dayMode
+        ? (fromD <= toD ? fromD : toD)
+        : (fromP <= toP ? fromP : toP)
+      const to = dayMode
+        ? (fromD <= toD ? toD : fromD)
+        : (fromP <= toP ? toP : fromP)
+      const fromMonth = from.slice(0, 7)
+      const toMonth = to.slice(0, 7)
+
+      // Δαπάνες που εμπίπτουν στο εύρος. Σε λειτουργία ημερομηνιών φιλτράρουμε με
+      // την ημ/νία παραστατικού (fallback 1η του μήνα όταν λείπει)· αλλιώς με μήνα.
+      // Οι «Έκτακτες» εμφανίζονται στη στήλη «Ειδικές δαπάνες» της ίδιας κατάστασης.
+      const selected = expenses.filter((e) => {
+        if (dayMode) {
+          const d = e.date || `${e.period}-01`
+          return d >= from && d <= to
+        }
+        return e.period >= fromMonth && e.period <= toMonth
+      })
+      const anchor = toMonth
       const label =
         periodLabel.trim() ||
-        (from === to ? formatPeriod(from) : `${formatPeriod(from)} – ${formatPeriod(to)}`)
-      const prior = allStatements.filter((s) => s.status === 'issued' && s.period < to)
+        (dayMode
+          ? `${formatDayShort(from)} – ${formatDayShort(to)}`
+          : fromMonth === toMonth
+          ? formatPeriod(fromMonth)
+          : `${formatPeriod(fromMonth)} – ${formatPeriod(toMonth)}`)
+      const prior = allStatements.filter((s) => s.status === 'issued' && s.period < toMonth)
       const previousBalances = balancesByApartment(prior, payments)
 
       const { rows, totals, expenseLines } = computeStatement({
@@ -81,8 +107,9 @@ export default function Statements() {
         period: anchor,
         periodLabel: label,
         kind: 'period',
-        periodFrom: from,
-        periodTo: to,
+        periodFrom: fromMonth,
+        periodTo: toMonth,
+        ...(mode === 'day' ? { periodFromDate: from, periodToDate: to } : {}),
         status: 'draft',
         scales: building.scales,
         rows,
@@ -187,35 +214,75 @@ export default function Statements() {
         }
       >
         <div className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Από" hint="Μήνας έναρξης.">
-              <input
-                type="month"
-                value={fromP}
-                onChange={(e) => setFromP(e.target.value)}
-                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-              />
-            </Field>
-            <Field label="Έως" hint="Ίδιο με «Από» για μεμονωμένο μήνα.">
-              <input
-                type="month"
-                value={toP}
-                onChange={(e) => setToP(e.target.value)}
-                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-              />
-            </Field>
+          <div className="inline-flex rounded-md border border-gray-300 p-0.5 text-sm">
+            <button
+              type="button"
+              onClick={() => setMode('month')}
+              className={`rounded px-3 py-1 ${mode === 'month' ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+            >
+              Μήνες
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('day')}
+              className={`rounded px-3 py-1 ${mode === 'day' ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+            >
+              Ημερομηνίες
+            </button>
           </div>
 
+          {mode === 'month' ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Από" hint="Μήνας έναρξης.">
+                <input
+                  type="month"
+                  value={fromP}
+                  onChange={(e) => setFromP(e.target.value)}
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                />
+              </Field>
+              <Field label="Έως" hint="Ίδιο με «Από» για μεμονωμένο μήνα.">
+                <input
+                  type="month"
+                  value={toP}
+                  onChange={(e) => setToP(e.target.value)}
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                />
+              </Field>
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Από ημερομηνία" hint="π.χ. 1 Δεκεμβρίου.">
+                <input
+                  type="date"
+                  value={fromD}
+                  onChange={(e) => setFromD(e.target.value)}
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                />
+              </Field>
+              <Field label="Έως ημερομηνία" hint="π.χ. 28 Ιανουαρίου 2027.">
+                <input
+                  type="date"
+                  value={toD}
+                  onChange={(e) => setToD(e.target.value)}
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                />
+              </Field>
+            </div>
+          )}
+
           <p className="rounded-md bg-blue-50 p-2 text-xs text-blue-700">
-            Περιλαμβάνονται όλες οι δαπάνες της περιόδου. Όσες έχουν χρέωση «Έκτακτη»
-            εμφανίζονται στη στήλη «Ειδικές δαπάνες» της κατάστασης.
+            {mode === 'day'
+              ? 'Περιλαμβάνονται οι δαπάνες με ημ/νία παραστατικού εντός του εύρους (όσες δεν έχουν ημ/νία, μετρούν από την 1η του μήνα τους).'
+              : 'Περιλαμβάνονται όλες οι δαπάνες της περιόδου.'}{' '}
+            Όσες έχουν χρέωση «Έκτακτη» εμφανίζονται στη στήλη «Ειδικές δαπάνες» της κατάστασης.
           </p>
 
           <Field label="Ετικέτα / τίτλος (προαιρετικό)" hint="π.χ. «1/6–31/12/2025»">
             <TextField
               value={periodLabel}
               onChange={(e) => setPeriodLabel(e.target.value)}
-              placeholder={formatPeriod(toP)}
+              placeholder={mode === 'day' ? `${formatDayShort(fromD)} – ${formatDayShort(toD)}` : formatPeriod(toP)}
             />
           </Field>
         </div>
